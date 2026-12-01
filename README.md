@@ -18,6 +18,20 @@ Consultancy counselors spend much of their day answering the same first question
 
 This counselor takes the first conversation. It answers only from approved content, says so when it does not know, collects the details a counselor would ask for anyway, and passes on a student only when they are a real lead.
 
+## Features
+
+- [x] 7 agents in one LangGraph graph; profile extraction and intent classification run in parallel
+- [x] Answers only from the knowledge base, with numbered citations to the guide sections used
+- [x] Says it does not know, instead of guessing, when nothing clears the relevance threshold
+- [x] Remembers the student's profile per session: destination, level, subject, budget, intake, English test, email
+- [x] Country-aware retrieval that filters Qdrant by the countries in the question or the profile
+- [x] Rule-based lead score from 0 to 100, with the reasons behind it
+- [x] Hot leads with an email are saved to SQLite and posted to a CRM webhook, once per student
+- [x] Server-sent events that report each agent step to the UI as it runs
+- [x] Next.js chat with a live student profile and lead-score panel
+- [x] Runs fully offline with `LLM_PROVIDER=fake`; Docker Compose for Qdrant, API and web
+- [x] 30 tests and CI on every push
+
 ## How a message flows
 
 ```mermaid
@@ -149,6 +163,25 @@ Example response from `/chat`:
   "steps": ["classify_intent", "extract_profile", "retrieve", "answer", "qualify"]
 }
 ```
+
+## What's deliberately not here
+
+- **No auth or multi-tenancy.** One consultancy per deployment. The admin endpoints sit behind a single token.
+- **No persistent conversation memory.** The LangGraph checkpointer is in memory, so sessions end on restart. In production it is swapped for the Postgres saver.
+- **No LLM in lead scoring.** Rules are explainable to the sales team and tunable without touching prompts.
+- **No web search or live fee lookups.** Answers stay inside approved content, because fees and visa rules from a random page are a liability.
+- **No hybrid keyword and vector search.** A few hundred chunks do not need it. Add BM25 next to Qdrant if the knowledge base grows into the thousands.
+- **No admin UI for leads.** `GET /admin/leads` and the CRM webhook cover it; the team already has a CRM.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Answers are short quotes from the guides | You are on `LLM_PROVIDER=fake`. Set `OPENAI_API_KEY` and `LLM_PROVIDER=openai` |
+| `OPENAI_API_KEY is not set` on startup | Set the key in `.env`, or run offline with `LLM_PROVIDER=fake` |
+| Every answer says it has no verified information | `MIN_RELEVANCE` is too high for your embedding model. Try `0.2` |
+| The web app cannot reach the API | `NEXT_PUBLIC_API_URL` is baked in at build time. Rebuild the web image after changing it |
+| Edited `data/knowledge` but answers did not change | Call `POST /admin/reindex` with the `X-Admin-Token` header, or remove the Qdrant volume and restart |
 
 ## Adapting it to a real consultancy
 
