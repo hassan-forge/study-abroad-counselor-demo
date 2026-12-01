@@ -1,5 +1,9 @@
 # Study-Abroad AI Counselor
 
+[![CI](https://github.com/hassan-forge/study-abroad-counselor-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/hassan-forge/study-abroad-counselor-demo/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 A multi-agent RAG counselor for study-abroad consultancies. It answers a student's first questions from the consultancy's own knowledge base, learns their profile as they chat, scores them as a lead with transparent rules, and hands qualified students to the sales team.
 
 **Built with:** LangGraph · Qdrant · OpenAI · FastAPI · Next.js · Docker · GitHub Actions
@@ -18,6 +22,21 @@ Consultancy counselors spend much of their day answering the same first question
 
 This counselor takes the first conversation. It answers only from approved content, says so when it does not know, collects the details a counselor would ask for anyway, and passes on a student only when they are a real lead.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    W[Next.js chat<br/>profile + lead panel] -- SSE /chat/stream --> API[FastAPI]
+    API --> G[LangGraph graph<br/>7 agents, per-session memory]
+    G -- embed + filtered search --> Q[(Qdrant<br/>knowledge base)]
+    G -- extract, classify, answer --> L[OpenAI<br/>or offline model]
+    G -- hot lead --> DB[(SQLite leads)]
+    G -- hot lead --> CRM[CRM webhook<br/>HubSpot, n8n, Zapier]
+    K[data/knowledge/*.md] -- ingest on start or /admin/reindex --> Q
+```
+
+The browser only talks to FastAPI. FastAPI runs one LangGraph graph per message and streams each agent step back as it finishes. Qdrant holds the knowledge base, SQLite holds qualified leads, and the CRM gets a webhook once per student.
+
 ## Features
 
 - [x] 7 agents in one LangGraph graph; profile extraction and intent classification run in parallel
@@ -30,7 +49,7 @@ This counselor takes the first conversation. It answers only from approved conte
 - [x] Server-sent events that report each agent step to the UI as it runs
 - [x] Next.js chat with a live student profile and lead-score panel
 - [x] Runs fully offline with `LLM_PROVIDER=fake`; Docker Compose for Qdrant, API and web
-- [x] 30 tests and CI on every push
+- [x] Retrieval eval with a threshold sweep, 32 tests and CI on every push
 
 ## How a message flows
 
@@ -71,6 +90,102 @@ Each box is one LangGraph node with one job:
 - **One model interface.** Agents call a small `CounselorModel` protocol, never OpenAI directly. An offline implementation (`LLM_PROVIDER=fake`) uses hashing embeddings and regular expressions, so the full graph runs in tests and CI without an API key.
 - **Chunk by meaning.** The knowledge base is split on markdown headings, so each chunk is one topic ("UK: Post-study work"), and the title is embedded with the text. Chunk ids are content hashes, so re-ingesting never duplicates points.
 
+## RAG pipeline
+
+```mermaid
+flowchart TB
+    subgraph Ingest
+        MD[Markdown guides<br/>front matter: country, topic, source] --> CH[Split on ## headings<br/>one topic per chunk]
+        CH --> ID[Content-hash ids<br/>re-ingest never duplicates]
+        ID --> EM[Embed title + text]
+        EM --> QD[(Qdrant<br/>payload index on country)]
+    end
+    subgraph Query
+        QS[Student question] --> CD{Country named?}
+        CD -- yes --> F1[Filter: that country + general]
+        CD -- no --> F2[Filter: saved destinations + general,<br/>or no filter]
+        F1 --> S[Top-k search]
+        F2 --> S
+        S --> T{Score above<br/>MIN_RELEVANCE?}
+        T -- some --> A[Answer from those chunks<br/>with numbered citations]
+        T -- none --> N[Say it has no verified information<br/>and ask a follow-up]
+    end
+    QD -.-> S
+```
+
+## Lead qualification
+
+```mermaid
+flowchart LR
+    P[Profile so far] --> S[Score 0 to 100<br/>plain rules, with reasons]
+    S --> H{>= HOT_LEAD_THRESHOLD<br/>and email given<br/>and not handed off yet?}
+    H -- yes --> D[Save lead + POST to CRM]
+    H -- no --> M{Missing details?}
+    M -- yes --> Q[Ask for the most useful missing one]
+    M -- no --> R[Reply]
+    D --> R
+    Q --> R
+```
+
+| Signal | Points |
+|---|---|
+| Destination chosen | 20 |
+| Study level known | 15 |
+| Subject known | 10 |
+| Budget given / budget fits at least one chosen destination | 10 / +10 |
+| Intake within 12 months / later | 15 / 5 |
+| English test taken | 10 |
+| Email shared | 5 |
+| Asked to apply or to speak to a counselor | 10 |
+
+70 and above is hot, 40 and above is warm. The budget floors per country are in [`scoring.py`](backend/app/leads/scoring.py) and are meant to be set with the sales team. Missing details are asked for in a fixed order, one at a time, so the student is never handed a form.
+
+## Evaluation
+
+The tests check that the graph behaves. The eval checks that retrieval finds the right guide section for questions worded the way students actually ask them, and that it stays quiet on questions it should not answer.
+
+```bash
+cd backend
+python -m app.evals                   # uses LLM_PROVIDER and MIN_RELEVANCE from .env
+python -m app.evals --min-relevance 0.2
+```
+
+[`evals/retrieval.jsonl`](backend/evals/retrieval.jsonl) has 26 in-scope questions, each labelled with the section that should answer it, and 4 off-topic ones. The report gives hit@1, hit@k, false refusals and off-topic questions held back, then sweeps the relevance threshold, because that one number trades them against each other. This is the output with the offline hashing embeddings that CI uses:
+
+```text
+Embeddings: fake    top_k: 5    MIN_RELEVANCE: 0.25
+
+hit@1            14/26
+hit@5            18/26
+false refusals   5/26
+off-topic held   4/4
+
+threshold  hit@1  hit@k  false refusals  off-topic held
+     0.05     17     23               0               0
+     0.15     17     23               0               1
+     0.20     16     21               1               3
+     0.25     14     18               5               4
+     0.30     10     11              10               4
+```
+
+Hashing embeddings only match shared words, so these numbers are a floor, not the production result. They are still useful: lower the threshold and every off-topic question gets an answer from the knowledge base; raise it and real questions get refused. Run the same file with `LLM_PROVIDER=openai` to tune `MIN_RELEVANCE` for the real embedding model before going live. The first run of this eval also found a bug: questions that said "German" or "American" instead of the country name were not filtered to that country. That is fixed and covered by a test.
+
+## Deployment
+
+```mermaid
+flowchart LR
+    subgraph docker compose
+        WEB[web<br/>Next.js standalone :3000] --> API[api<br/>FastAPI + LangGraph :8000]
+        API --> QDR[qdrant :6333]
+        API --> VOL[(leads volume<br/>SQLite)]
+        QDR --> QV[(qdrant volume)]
+    end
+    API -. HTTPS .-> OAI[OpenAI API]
+    API -. HTTPS .-> CRM[CRM webhook]
+```
+
+`docker compose up` runs all three services with persistent volumes. For a real consultancy, the same images run behind a reverse proxy with TLS, Qdrant runs as a managed service or on its own server, and the in-memory LangGraph checkpointer is replaced with the Postgres one.
+
 ## Project structure
 
 ```
@@ -94,7 +209,9 @@ backend/
     counselor.py        # service layer, step streaming
     main.py             # FastAPI: /chat, /chat/stream (SSE), /admin/*
     prompts.py
-  tests/                # 30 tests: chunking, retrieval, scoring, full conversations, API
+    evals.py            # retrieval eval: python -m app.evals
+  evals/retrieval.jsonl # 30 labelled questions
+  tests/                # 32 tests: chunking, retrieval, scoring, full conversations, API, eval
 frontend/               # Next.js chat with a live profile and lead-score panel
 data/knowledge/         # sample knowledge base: 5 countries, scholarships, tests, documents
 docker-compose.yml      # qdrant + api + web
@@ -163,6 +280,32 @@ Example response from `/chat`:
   "steps": ["classify_intent", "extract_profile", "retrieve", "answer", "qualify"]
 }
 ```
+
+## Configuration
+
+All settings come from environment variables or `.env` ([`.env.example`](.env.example) has every one).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `LLM_PROVIDER` | `openai` | `openai`, or `fake` to run offline |
+| `OPENAI_API_KEY` | | Needed when `LLM_PROVIDER=openai` |
+| `OPENAI_MODEL` / `OPENAI_EMBEDDING_MODEL` | `gpt-4o-mini` / `text-embedding-3-small` | Chat and embedding models |
+| `QDRANT_URL` | `memory` | `memory` for a quick local run, or a server URL |
+| `TOP_K` | `5` | Chunks retrieved per question |
+| `MIN_RELEVANCE` | `0.25` | Below this score a chunk is ignored; tune it with the eval |
+| `HOT_LEAD_THRESHOLD` | `70` | Score at which a lead with an email is handed off |
+| `CRM_WEBHOOK_URL` | | Where hot leads are POSTed |
+| `ADMIN_TOKEN` | | Turns on the admin endpoints |
+| `CORS_ORIGINS` | `["http://localhost:3000"]` | Origins allowed to call the API |
+
+## Security
+
+- **Answers come only from approved content.** The answer agent sees nothing but the retrieved chunks, and says it does not know when nothing relevant is found. The model has no tools, so it cannot search the web or change data.
+- **Lead scoring cannot be talked into anything.** It is plain code, so a student cannot argue their way to "hot" through the chat.
+- **Admin endpoints are off unless you turn them on.** With no `ADMIN_TOKEN` set, `/admin/*` returns 404. With one set, every call needs it in `X-Admin-Token`.
+- **Each lead is handed off once.** The graph records the handoff in the session state, so a long chat never spams the CRM.
+- **Secrets stay out of git.** Keys are read from the environment, `.env` is ignored, and CORS is limited to the configured origins.
+- **Student data stays in your infrastructure.** Profiles live in the session and qualified leads in your own database; the only outside calls are to the model provider and your CRM.
 
 ## What's deliberately not here
 

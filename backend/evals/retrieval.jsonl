@@ -1,0 +1,30 @@
+{"question": "How long can I stay in the UK to work after my degree?", "expect": "uk.md#Post-study work"}
+{"question": "How much money do I need to show in my bank for a UK student visa?", "expect": "uk.md#Proof of funds"}
+{"question": "Can I do a part-time job while studying in the UK?", "expect": "uk.md#Working while studying"}
+{"question": "When do UK universities start, September or January?", "expect": "uk.md#Degree length and intakes"}
+{"question": "Is it true public universities in Germany are free?", "expect": "germany.md#Tuition fees"}
+{"question": "What is a blocked account for a German visa?", "expect": "germany.md#Visa and proof of funds"}
+{"question": "Do I need to speak German to study a masters there?", "expect": "germany.md#Language of study"}
+{"question": "How do I apply to German universities, is it through uni-assist?", "expect": "germany.md#Applications"}
+{"question": "How many hours a week can international students work in Canada?", "expect": "canada.md#Working while studying"}
+{"question": "Can I get a work permit in Canada after graduating?", "expect": "canada.md#Post-study work"}
+{"question": "What do I need for a Canadian study permit?", "expect": "canada.md#Study permit"}
+{"question": "What is OPT in the USA?", "expect": "usa.md#Post-study work"}
+{"question": "Do American universities need the GRE or SAT?", "expect": "usa.md#Applications and tests"}
+{"question": "Which visa do I need to study in America and how does the interview work?", "expect": "usa.md#Student visa"}
+{"question": "Do I need health insurance for an Australian student visa?", "expect": "australia.md#Health cover and funds"}
+{"question": "How much does it cost to live and study in Australia?", "expect": "australia.md#Costs"}
+{"question": "Is Chevening a good scholarship for a UK masters?", "expect": "scholarships.md#Chevening"}
+{"question": "Are there DAAD scholarships for Germany?", "expect": "scholarships.md#DAAD"}
+{"question": "Can I get a Fulbright grant to study in the US?", "expect": "scholarships.md#Fulbright"}
+{"question": "Should I take IELTS or PTE?", "expect": "english-tests.md#Which test to take"}
+{"question": "What IELTS score do universities usually ask for?", "expect": "english-tests.md#What score you need"}
+{"question": "Can I skip the English test if my degree was taught in English?", "expect": "english-tests.md#Exemptions"}
+{"question": "What should I write in my statement of purpose?", "expect": "documents.md#Statement of purpose"}
+{"question": "Which documents do I need to apply?", "expect": "documents.md#Documents most applications need"}
+{"question": "What happens in the first meeting with your consultancy?", "expect": "consultancy-process.md#First consultation"}
+{"question": "Will you help me with my visa application?", "expect": "consultancy-process.md#Visa support"}
+{"question": "What is the best pizza place in Lahore?", "expect": null}
+{"question": "Can you fix my laptop's wifi driver?", "expect": null}
+{"question": "Who won the cricket match yesterday?", "expect": null}
+{"question": "Write me a poem about the sea", "expect": null}
