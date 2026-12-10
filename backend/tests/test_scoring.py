@@ -48,6 +48,19 @@ def test_months_until():
     assert months_until("sometime soon", TODAY) is None
 
 
+def test_months_until_accepts_short_month_names_and_either_order():
+    assert months_until("Sep 2027", TODAY) == 10
+    assert months_until("Sept. 2027", TODAY) == 10
+    assert months_until("2027 September", TODAY) == 10
+    assert months_until("Jan, 2028", TODAY) == 14
+
+
+def test_months_until_rejects_ambiguous_input():
+    assert months_until("ma 2027", TODAY) is None  # too short to tell March from May
+    assert months_until("September 27", TODAY) is None
+    assert months_until("September", TODAY) is None
+
+
 def test_wanting_to_apply_adds_points():
     base = StudentProfile(destinations=["canada"])
     assert assess(base, wants_to_apply=True, today=TODAY).score == 30

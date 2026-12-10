@@ -48,11 +48,28 @@ FOLLOW_UP_QUESTIONS = {
 }
 
 
+def _month_number(word: str) -> int | None:
+    """Full month names and common short forms: "sep", "sept", "jan."."""
+    word = word.rstrip(".")
+    if word == "sept":
+        word = "sep"
+    for number, name in enumerate(MONTHS, start=1):
+        if word == name or (len(word) >= 3 and name.startswith(word)):
+            return number
+    return None
+
+
 def months_until(intake: str, today: date) -> int | None:
-    parts = intake.lower().split()
-    if len(parts) != 2 or parts[0] not in MONTHS or not parts[1].isdigit():
+    parts = intake.lower().replace(",", " ").split()
+    if len(parts) != 2:
         return None
-    month, year = MONTHS.index(parts[0]) + 1, int(parts[1])
+    # Students write both "September 2027" and "2027 September".
+    if parts[0].isdigit():
+        parts.reverse()
+    month = _month_number(parts[0])
+    if month is None or not parts[1].isdigit() or len(parts[1]) != 4:
+        return None
+    year = int(parts[1])
     return (year - today.year) * 12 + (month - today.month)
 
 

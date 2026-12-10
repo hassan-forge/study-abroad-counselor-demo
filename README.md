@@ -49,7 +49,7 @@ The browser only talks to FastAPI. FastAPI runs one LangGraph graph per message 
 - [x] Server-sent events that report each agent step to the UI as it runs
 - [x] Next.js chat with a live student profile and lead-score panel
 - [x] Runs fully offline with `LLM_PROVIDER=fake`; Docker Compose for Qdrant, API and web
-- [x] Retrieval eval with a threshold sweep, 32 tests and CI on every push
+- [x] Retrieval eval with a threshold sweep, 34 tests and CI on every push
 
 ## How a message flows
 
@@ -211,7 +211,7 @@ backend/
     prompts.py
     evals.py            # retrieval eval: python -m app.evals
   evals/retrieval.jsonl # 30 labelled questions
-  tests/                # 32 tests: chunking, retrieval, scoring, full conversations, API, eval
+  tests/                # 34 tests: chunking, retrieval, scoring, full conversations, API, eval
 frontend/               # Next.js chat with a live profile and lead-score panel
 data/knowledge/         # sample knowledge base: 5 countries, scholarships, tests, documents
 docker-compose.yml      # qdrant + api + web
