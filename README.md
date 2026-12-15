@@ -307,6 +307,19 @@ All settings come from environment variables or `.env` ([`.env.example`](.env.ex
 - **Secrets stay out of git.** Keys are read from the environment, `.env` is ignored, and CORS is limited to the configured origins.
 - **Student data stays in your infrastructure.** Profiles live in the session and qualified leads in your own database; the only outside calls are to the model provider and your CRM.
 
+## Production vs this demo
+
+| | Production system (StudyIcon UK) | This repository |
+|---|---|---|
+| Status | Live for students in 23 countries | Public reference build, runs locally |
+| Knowledge | The consultancy's own content, 6,000+ chunks in Qdrant | 9 sample guides written for this demo |
+| Model | OpenAI API | OpenAI, or an offline model for tests and CI |
+| Lead handoff | Qualified students go to the sales team | SQLite plus a CRM webhook you point anywhere |
+| Hosting | Docker on AWS EC2 behind Caddy, CI/CD with GitHub Actions | `docker compose up`, CI with GitHub Actions |
+| Code and data | Private to the client | MIT licensed, sample data only |
+
+The agent graph, retrieval rules, refusal behaviour and lead scoring approach are the same. Client content, prompts tuned on real conversations and the client's integrations are not included.
+
 ## What's deliberately not here
 
 - **No auth or multi-tenancy.** One consultancy per deployment. The admin endpoints sit behind a single token.
